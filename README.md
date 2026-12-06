@@ -21,6 +21,8 @@ A Kociemba two-phase solver written from scratch:
   each phase-one leaf the edges are rebuilt and phase two is searched from its own lower bound
   upwards, each leaf capped so no single leaf can eat the budget. Every solution found tightens the
   bound at once, so later leaves are searched only for shorter answers.
+- **Two views.** The cube and its inverse are searched separately and the shorter of the two answers is
+  kept; the inverse view explores a different corner of the search tree and often finds a shorter one.
 - **Determinism.** The budget is counted in search nodes, never in seconds, and no state depends on
   the clock, the environment or randomness: two runs on the same set write the same bytes. Nothing
   is read except `/input`, and nothing written except `/output`.
@@ -30,10 +32,10 @@ A Kociemba two-phase solver written from scratch:
 | program | score (0 to 1,000,000) |
 | --- | --- |
 | house baseline, two-phase 1.0.0, at its first answer of at most 22 moves | 585,405 |
-| this solver | **654,699** |
+| this solver | **692,437** |
 
-Every one of the ten practice instances is answered and solved (score 654,699, passed). The whole
-set runs in about 10 s on one core of an ordinary laptop, well inside the 60 s wall the grader gives.
+Every one of the ten practice instances is answered and solved (score 692,437, passed). The whole
+set runs in about 11 s on one core of an ordinary laptop, well inside the 60 s wall the grader gives.
 
 ## Run it locally
 

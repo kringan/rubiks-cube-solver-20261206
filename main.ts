@@ -477,6 +477,35 @@ function dfs1(t, f, s, depth, lastFace, len, cpIdx) {
   }
 }
 
+/** The cube's inverse: the state whose solution, reversed and inverted, solves this one. */
+function invertCube(cube) {
+  const cp = new Array(8);
+  const co = new Array(8);
+  const ep = new Array(12);
+  const eo = new Array(12);
+  for (let i = 0; i < 8; i += 1) {
+    cp[cube.cp[i]] = i;
+    co[cube.cp[i]] = (3 - cube.co[i]) % 3;
+  }
+  for (let i = 0; i < 12; i += 1) {
+    ep[cube.ep[i]] = i;
+    eo[cube.ep[i]] = cube.eo[i];
+  }
+  return { cp, co, ep, eo };
+}
+
+/** The moves that solve the cube, from the moves that solve its inverse. */
+function invertMoves(moves) {
+  const out = new Uint8Array(moves.length);
+  for (let i = 0; i < moves.length; i += 1) {
+    const m = moves[moves.length - 1 - i];
+    const face = (m / 3) | 0;
+    const power = m % 3;
+    out[i] = face * 3 + (power === 0 ? 2 : power === 2 ? 0 : 1);
+  }
+  return out;
+}
+
 /** The shortest solution this node budget reaches, or null when it reaches none. */
 function solve(cube, nodes) {
   const twist = twistOf(cube.co);
@@ -503,11 +532,11 @@ function solve(cube, nodes) {
 // The budgets are counted in search nodes, never seconds: the same work on a slower machine
 // answers the same moves. One first pass answers every cube; what is left goes to the longest
 // answers first, since only a shorter answer raises a cube's points.
-const FIRST_PASS_NODES = 10000000;
-const EXTRA_NODES = 30000000;
+const FIRST_PASS_NODES = 5000000;
+const EXTRA_NODES = 15000000;
 const TOTAL_NOCAP = 0;
-const TOTAL_NODES_CAP = 350000000;
-const SINGLE_CUBE_CAP = 250000000;
+const TOTAL_NODES_CAP = 170000000;
+const SINGLE_CUBE_CAP = 120000000;
 
 const MOVE_NAMES = (m) => FACE_ORDER[(m / 3) | 0] + ['', '2', "'"][m % 3];
 
@@ -542,12 +571,21 @@ function main() {
   let spent = 0;
   for (const c of cubes) {
     if (c.len === 0 || c.cube === null) continue;
-    const moves = solve(c.cube, FIRST_PASS_NODES);
-    c.used = nodesUsed;
-    spent += nodesUsed;
-    if (moves !== null) {
-      c.moves = moves;
-      c.len = moves.length;
+    const inverse = invertCube(c.cube);
+    const a = solve(c.cube, FIRST_PASS_NODES);
+    const usedA = nodesUsed;
+    const b = solve(inverse, FIRST_PASS_NODES);
+    const usedB = nodesUsed;
+    c.used = usedA + usedB;
+    spent += c.used;
+    let best = a;
+    if (b !== null) {
+      const flipped = invertMoves(b);
+      if (best === null || flipped.length < best.length) best = flipped;
+    }
+    if (best !== null) {
+      c.moves = best;
+      c.len = best.length;
     }
   }
 
@@ -558,12 +596,21 @@ function main() {
     const grant = Math.min(EXTRA_NODES, SINGLE_CUBE_CAP - worst.used, TOTAL_NODES_CAP - spent);
     if (grant <= 0) break;
     const before = worst.len;
-    const moves = solve(worst.cube, worst.used + grant);
-    spent += nodesUsed;
-    worst.used += nodesUsed;
-    if (moves !== null && moves.length < before) {
-      worst.moves = moves;
-      worst.len = moves.length;
+    const half = Math.max(1, (worst.used + grant) >> 1);
+    const a = solve(worst.cube, half);
+    const usedA = nodesUsed;
+    const b = solve(invertCube(worst.cube), half);
+    const usedB = nodesUsed;
+    spent += usedA + usedB;
+    worst.used += usedA + usedB;
+    let best = a;
+    if (b !== null) {
+      const flipped = invertMoves(b);
+      if (best === null || flipped.length < best.length) best = flipped;
+    }
+    if (best !== null && best.length < before) {
+      worst.moves = best;
+      worst.len = best.length;
     }
   }
 
